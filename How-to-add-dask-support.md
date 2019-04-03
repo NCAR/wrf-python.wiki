@@ -107,7 +107,7 @@ dask.
 
        tk = map_blocks(tk_wrap, full_p, full_t, omp_threads, dtype=p.dtype)
 
-       tv = map_blocks(tv_wrap, tk, qv)
+       tv = map_blocks(tv_wrap, tk, qv, omp_threads, dtype=p.dtype)
 
        return tv
        
