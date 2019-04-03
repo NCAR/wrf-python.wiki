@@ -1,7 +1,6 @@
-See the steps below for how dask support can be added to WRF-Python in v2.0.
+See the steps below for how basic dask support can be added to WRF-Python in v2.0.
 
-Let's choose a simple example, the 'tv' diagnostic from getvar, in particular the 'getter' function found in g_temp.py. The 
-code is below (note: ignoring the metadata and units stuff here):
+Let's choose a simple example -- the 'tv' diagnostic from getvar. In particular, we're interested in the 'getter' function found in g_temp.py. The code is below (note: we're ignoring the metadata and units stuff for this example):
 
 ``` python
 def get_tv(wrfin, timeidx=0, method="cat", squeeze=True,
@@ -26,15 +25,16 @@ def get_tv(wrfin, timeidx=0, method="cat", squeeze=True,
 
 ```
 
-In the code above, we extract a few variables from a WRF file, compute pressure and potential temperature, then tk
+In the code above, we extract a few variables from a WRF file, compute pressure and potential temperature, then compute tk
 (temperature in kelvin) and tv (virtual temperature). Below, let's show how this could be rewritten using xarray and 
-dask, which can be easily wrapped in to an xarray extension.
+dask.
 
 
 1. **Create thin wrappers**
 
    The _tv and _tk code in extension.py calls a Fortran routine and performs several common operations via wrapt 
-   decorators. Unfortunately, wrapt decorators don't serialize, so we need to create a thin wrappers around them.
+   decorators. Unfortunately, wrapt decorators don't serialize, so we need to create thin wrappers around 
+   wrapt decorated functions.
 
    Also, in order to create the dask tasks, we need functions to pass to the dask map_blocks routine, so we'll also need 
    wrappers around the "base + perturbation" operations above.
@@ -42,7 +42,8 @@ dask, which can be easily wrapped in to an xarray extension.
    Let's start with the _tv and _tk wrappers. For these functions, since OpenMP is already supported at the Fortran level,
    let's take an additional argument to set the number of OpenMP threads to use. Note that dask can do what OpenMP does, so 
    this is entirely optional, but if you wanted to use dask tasks with OpenMP for the low level computation, this is one
-   way to do it.
+   way to do it (note: using the omp_threads argument was easier than trying to get environment variables to work with 
+   the multiprocessing scheduler).
 
    ``` python
    def tk_wrap(pressure, theta, omp_threads=1):
@@ -64,17 +65,17 @@ dask, which can be easily wrapped in to an xarray extension.
        return result
    ```
 
-   Next, let's make a thin wrapper for the "perturbation + base" operation:
+   Next, let's make a thin wrapper for the "base + perturbation" operation:
 
    ``` python
    def pert_add(base, perturbation):
        return base + perturbation
    ```
    
-   In the above wrappers, we're assuming we want each operation to run as a separate dask task. You could put all 
-   of the above in to one wrapper so they run as one dask task. It is left as an exercise to the WRF-Python 2.x 
-   developer to determine which performs better (suspect that one task will perform better to minimize I/O and 
-   and message passing in a distributed environment).
+   In the above wrappers, we're assuming we want each operation to run as a separate dask task. Alternatively, 
+   you could put all of the above in to one wrapper so they run as one dask task. It is left as an exercise to the 
+   WRF-Python 2.x developer to determine which performs better (suspect that one task will perform better to minimize 
+   I/O and and message passing in a distributed environment).
 
 2. **Create a 'getter' function for the 'tv' diagnostic**
 
@@ -125,24 +126,25 @@ dask, which can be easily wrapped in to an xarray extension.
    # Setting 
    ds = xarray.open_mfdataset("/path/to/wrf_vortex_multi/moving_nest/wrfout_d02*", parallel=True)
 
-   tv = tv_getter(ds, omp_threads=1)
+   tv = tv_getter(ds, omp_threads=2)
 
    # Now actually compute tv (note: result is a numpy array)
-   tv_result = tv.compute()
+   # Let's use 4 workers with 2 OpenMP threads for a total of 8 CPUs
+   tv_result = tv.compute(num_workers=4)
    
    ```
 
 3. **Create an xarray extension if you want an object oriented API**
 
-   If you want your API to work on the Dataset object itself, rather than in a separate function, then xarray has 
-   an easy way to adding your extensions, which can be found here:
+   If you want your API to work on the Dataset object itself, rather than in a separate function, xarray has 
+   an easy way to adding your own extensions which can be found here:
    http://xarray.pydata.org/en/stable/internals.html#extending-xarray
 
    Since most of the WRF routines work on Datasets, we're going to create a Dataset extension. Again, the result of this 
    will be a dask array, so handling when the actual computation is performed and metadata applied will be left as an 
    exercise to whoever implements WRF-Python 2.x, but this should illustrate the basic concepts.
 
-   First, let's create the xarray extension class, which will add a new 'wrf' attribute to the Dataset.
+   First, let's create the xarray extension class, which will add a new 'wrf' attribute to the Dataset API.
 
    ``` python
    import xarray 
@@ -163,9 +165,9 @@ dask, which can be easily wrapped in to an xarray extension.
    ``` python
    ds = xarray.open_mfdataset("/path/to/wrf_vortex_multi/moving_nest/wrfout_d02*", parallel=True)
 
-   tv = ds.wrf.getvar("tv", omp_threads=1)
+   tv = ds.wrf.getvar("tv", omp_threads=2)
 
    # Compute the result
-   result = tv.compute()
+   result = tv.compute(num_workers=4)
 
    ```
