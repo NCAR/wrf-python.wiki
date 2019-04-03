@@ -171,3 +171,20 @@ dask.
    result = tv.compute(num_workers=4)
 
    ```
+4. **Notes**
+
+   1. Make sure you supply the dtype to map_blocks or it tries to send an array of 1's to your function to determine 
+      the type returned. For some reason this causeds a locked dask worker, possibly because the routine returns 
+      before the multiprocessing worker is ready for the result, or some other race condition. The threaded scheduler 
+      was fine. In any case, supplying dtype solves this problem.
+
+   2. The cape and wetbulb routines open a file in Fortran to read a lookup table, since this behavior was directly 
+      ported from NCL. There appears to be some threadsafety problems with this when testing the dask stuff with cape. 
+      In any case, reading of the lookup table should be moved out of Fortran and the arrays passed to the routine instead.
+
+   3. WRF-Python release the Global Interpreter Lock (GIL) before calling Fortran routines, so the threaded scheduler 
+      is fine.
+
+   4. Add OpenACC support to the WRF-Python routines and this thing should really fly....at the speed of I/O.
+
+   5. Needs a creative auto-chunker. The stuff above requires the user to chunk.
