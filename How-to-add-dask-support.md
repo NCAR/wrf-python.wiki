@@ -70,6 +70,11 @@ dask, which can be easily wrapped in to an xarray extension.
    def pert_add(base, perturbation):
        return base + perturbation
    ```
+   
+   In the above wrappers, we're assuming we want each operation to run as a separate dask task. You could put all 
+   of the above in to one wrapper so they run as one dask task. It is left as an exercise to the WRF-Python 2.x 
+   developer to determine which performs better (suspect that one task will perform better to minimize I/O and 
+   and message passing in a distributed environment).
 
 2. **Create a 'getter' function for the 'tv' diagnostic**
 
