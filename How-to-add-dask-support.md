@@ -115,7 +115,7 @@ dask.
 
    Note that the above is returning a dask array with no metadata, so nothing has actually happened other than 
    building the task graph for dask. If you want to actually compute something, you need to call compute() on the 
-   returned dask object. As for adding metadata, that exercise is beyond the scope of this tutorial and is left as an 
+   returned dask object. As for adding metadata, that is beyond the scope of this tutorial and is left as an 
    exercise to whoever implements WRF-Python 2.x.
 
    Let's test the getter function below (assuming your getter function has already been imported):
@@ -174,7 +174,7 @@ dask.
 4. **Notes**
 
    1. Make sure you supply the dtype to map_blocks or it tries to send an array of 1's to your function to determine 
-      the type returned. For some reason this causeds a locked dask worker, possibly because the routine returns 
+      the type returned. For some reason this causes a locked dask worker, possibly because the routine returns 
       before the multiprocessing worker is ready for the result, or some other race condition. The threaded scheduler 
       was fine. In any case, supplying dtype solves this problem.
 
@@ -182,9 +182,9 @@ dask.
       ported from NCL. There appears to be some threadsafety problems with this when testing the dask stuff with cape. 
       In any case, reading of the lookup table should be moved out of Fortran and the arrays passed to the routine instead.
 
-   3. WRF-Python release the Global Interpreter Lock (GIL) before calling Fortran routines, so the threaded scheduler 
-      is fine.
+   3. WRF-Python releases the Global Interpreter Lock (GIL) before calling Fortran routines, so the threaded 
+      scheduler is fine.
 
    4. Add OpenACC support to the WRF-Python routines and this thing should really fly....at the speed of I/O.
 
-   5. Needs a creative auto-chunker. The stuff above requires the user to chunk.
+   5. Needs a creative auto-chunker.
