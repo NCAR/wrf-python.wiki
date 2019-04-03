@@ -140,11 +140,11 @@ dask.
    an easy way to adding your own extensions which can be found here:
    http://xarray.pydata.org/en/stable/internals.html#extending-xarray
 
-   Since most of the WRF routines work on Datasets, we're going to create a Dataset extension. Again, the result of this 
+   Since most of the WRF routines work on Datasets, we're going to create a Dataset extension. The result of this 
    will be a dask array, so handling when the actual computation is performed and metadata applied will be left as an 
    exercise to whoever implements WRF-Python 2.x, but this should illustrate the basic concepts.
 
-   First, let's create the xarray extension class, which will add a new 'wrf' attribute to the Dataset API.
+   First, let's create the xarray Dataset extension class, which will add a new 'wrf' attribute to the Dataset.
 
    ``` python
    import xarray 
@@ -187,4 +187,4 @@ dask.
 
    4. Add OpenACC support to the WRF-Python routines and this thing should really fly....at the speed of I/O.
 
-   5. Needs a creative auto-chunker.
+   5. Needs a creative auto-chunker rather than leaving this up to the users.
